@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gestión de Juegos - Práctica Flask</title>
+    <style>
+      :root {
+        --primary: #6366f1;
+        --primary-hover: #4f46e5;
+        --bg: #f3f4f6;
+        --card-bg: #ffffff;
+        --text: #1f2937;
+        --danger: #ef4444;
+        --success: #10b981;
+      }
+
+      body {
+        font-family: "Segoe UI", system-ui, sans-serif;
+        background-color: var(--bg);
+        color: var(--text);
+        margin: 0;
+        padding: 20px;
+        display: flex;
+        justify-content: center;
+      }
+
+      .container {
+        width: 100%;
+        max-width: 900px;
+      }
+
+      h1 {
+        text-align: center;
+        color: var(--primary);
+        margin-bottom: 30px;
+        font-size: 2.5rem;
+      }
+
+      /* Formulario */
+      .card {
+        background: var(--card-bg);
+        padding: 25px;
+        border-radius: 12px;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        margin-bottom: 30px;
+      }
+
+      .form-group {
+        margin-bottom: 15px;
+      }
+
+      label {
+        display: block;
+        margin-bottom: 5px;
+        font-weight: 600;
+        font-size: 0.9rem;
+      }
+
+      input {
+        width: 100%;
+        padding: 10px;
+        border: 2px solid #e5e7eb;
+        border-radius: 8px;
+        font-size: 1rem;
+        transition: border-color 0.2s;
+        box-sizing: border-box; /* Importante para que el padding no rompa el ancho */
+      }
+
+      input:focus {
+        outline: none;
+        border-color: var(--primary);
+      }
+
+      .btn {
+        background-color: var(--primary);
+        color: white;
+        padding: 12px 20px;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 1rem;
+        font-weight: 600;
+        transition: opacity 0.2s;
+        width: 100%;
+      }
+
+      .btn:hover {
+        opacity: 0.9;
+      }
+
+      .btn-danger {
+        background-color: var(--danger);
+        padding: 8px 12px;
+        font-size: 0.9rem;
+        width: auto;
+      }
+
+      .btn-edit {
+        background-color: #f59e0b;
+        padding: 8px 12px;
+        font-size: 0.9rem;
+        width: auto;
+        margin-right: 5px;
+      }
+
+      /* Lista de Juegos */
+      .games-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 20px;
+      }
+
+      .game-card {
+        background: var(--card-bg);
+        padding: 20px;
+        border-radius: 12px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        transition: transform 0.2s;
+        border: 1px solid #e5e7eb;
+        position: relative;
+      }
+
+      .game-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+      }
+
+      .game-title {
+        font-size: 1.25rem;
+        font-weight: 700;
+        margin: 0 0 10px 0;
+        color: var(--text);
+      }
+
+      .game-info {
+        color: #6b7280;
+        font-size: 0.95rem;
+        margin-bottom: 5px;
+      }
+
+      .game-price {
+        font-size: 1.5rem;
+        color: var(--success);
+        font-weight: 700;
+        margin: 15px 0;
+      }
+
+      .actions {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 15px;
+      }
+
+      /* Responsive */
+      @media (max-width: 600px) {
+        .games-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>🎮 Biblioteca de Juegos</h1>
+
+      <!-- Formulario de Creación/Edición -->
+      <div class="card">
+        <h2 id="formTitle" style="margin-top: 0">Añadir Nuevo Juego</h2>
+        <form id="gameForm">
+          <input type="hidden" id="gameId" />
+          <div class="form-group">
+            <label for="titulo">Título</label>
+            <input
+              type="text"
+              id="titulo"
+              required
+              placeholder="Ej. Super Mario Bros"
+            />
+          </div>
+          <div class="form-group">
+            <label for="plataforma">Plataforma</label>
+            <input
+              type="text"
+              id="plataforma"
+              required
+              placeholder="Ej. Nintendo Switch"
+            />
+          </div>
+          <div class="form-group">
+            <label for="precio">Precio (€)</label>
+            <input type="number" id="precio" required placeholder="50" />
+          </div>
+          <button type="submit" class="btn" id="submitBtn">
+            Guardar Juego
+          </button>
+          <button
+            type="button"
+            class="btn"
+            id="cancelBtn"
+            style="background-color: #9ca3af; margin-top: 10px; display: none"
+          >
+            Cancelar Edición
+          </button>
+        </form>
+      </div>
+
+      <!-- Lista de Juegos -->
+      <div id="gamesList" class="games-grid">
+        <!-- Aquí se cargarán los juegos vía JS -->
+      </div>
+    </div>
+
+    <script>
+      const API_URL = "/api/juegos";
+      let isEditing = false;
+
+      // Cargar juegos al iniciar
+      document.addEventListener("DOMContentLoaded", loadGames);
+
+      // Manejar envío del formulario
+      document
+        .getElementById("gameForm")
+        .addEventListener("submit", async (e) => {
+          e.preventDefault();
+
+          const gameData = {
+            titulo: document.getElementById("titulo").value,
+            plataforma: document.getElementById("plataforma").value,
+            precio: document.getElementById("precio").value,
+          };
+
+          const id = document.getElementById("gameId").value;
+          const method = isEditing ? "PUT" : "POST";
+          const url = isEditing ? `${API_URL}/${id}` : API_URL;
+
+          try {
+            const response = await fetch(url, {
+              method: method,
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify(gameData),
+            });
+
+            if (response.ok) {
+              resetForm();
+              loadGames();
+            } else {
+              alert("Error al guardar el juego");
+            }
+          } catch (error) {
+            console.error("Error:", error);
+            alert("Error de conexión");
+          }
+        });
+
+      document.getElementById("cancelBtn").addEventListener("click", resetForm);
+
+      // Función para cargar (GET) y renderizar juegos
+      async function loadGames() {
+        try {
+          const response = await fetch(API_URL);
+          const games = await response.json();
+          renderGames(games);
+        } catch (error) {
+          console.error("Error cargando juegos:", error);
+          document.getElementById("gamesList").innerHTML =
+            "<p>Error cargando la lista de juegos.</p>";
+        }
+      }
+
+      function renderGames(games) {
+        const container = document.getElementById("gamesList");
+        container.innerHTML = "";
+
+        games.forEach((game) => {
+          const card = document.createElement("div");
+          card.className = "game-card";
+          card.innerHTML = `
+                    <h3 class="game-title">${game.titulo}</h3>
+                    <div class="game-info">🖥️ ${game.plataforma}</div>
+                    <div class="game-price">${game.precio}€</div>
+                    <div class="actions">
+                        <button class="btn btn-edit" onclick="startEdit(${
+                          game.id
+                        }, '${escapeHtml(game.titulo)}', '${escapeHtml(
+            game.plataforma
+          )}', ${game.precio})">Editar</button>
+                        <button class="btn btn-danger" onclick="deleteGame(${
+                          game.id
+                        })">Borrar</button>
+                    </div>
+                `;
+          container.appendChild(card);
+        });
+      }
+
+      // Función para borrar (DELETE)
+      async function deleteGame(id) {
+        if (!confirm("¿Seguro que quieres borrar este juego?")) return;
+
+        try {
+          const response = await fetch(`${API_URL}/${id}`, {
+            method: "DELETE",
+          });
+
+          if (response.ok) {
+            loadGames();
+          } else {
+            alert("Error al borrar");
+          }
+        } catch (error) {
+          console.error("Error:", error);
+        }
+      }
+
+      // Funciones auxiliares
+      function startEdit(id, titulo, plataforma, precio) {
+        isEditing = true;
+        document.getElementById("gameId").value = id;
+        document.getElementById("titulo").value = titulo;
+        document.getElementById("plataforma").value = plataforma;
+        document.getElementById("precio").value = precio;
+
+        document.getElementById("formTitle").innerText = "Editar Juego";
+        document.getElementById("submitBtn").innerText = "Actualizar Juego";
+        document.getElementById("cancelBtn").style.display = "block";
+
+        // Scroll suave hacia arriba
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      function resetForm() {
+        isEditing = false;
+        document.getElementById("gameForm").reset();
+        document.getElementById("gameId").value = "";
+        document.getElementById("formTitle").innerText = "Añadir Nuevo Juego";
+        document.getElementById("submitBtn").innerText = "Guardar Juego";
+        document.getElementById("cancelBtn").style.display = "none";
+      }
+
+      function escapeHtml(text) {
+        if (typeof text !== "string") return text;
+        return text
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#039;");
+      }
+    </script>
+  </body>
+</html>
